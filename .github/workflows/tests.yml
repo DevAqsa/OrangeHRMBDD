@@ -1,0 +1,88 @@
+name: BDD tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Cucumber tag expression (e.g. @smoke). Leave empty to run everything."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # The tests run against a local OrangeHRM in Docker (same setup as the README describes),
+      # so CI does not depend on the shared public demo being up.
+      - name: Start OrangeHRM and MariaDB
+        run: docker compose -f docker/docker-compose.yml up -d --wait
+
+      - name: Install OrangeHRM
+        run: |
+          docker compose -f docker/docker-compose.yml exec -T orangehrm \
+            sh -c "chown -R www-data:www-data lib/confs && php installer/cli_install.php"
+
+      - name: Wait for the login page
+        run: |
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8090/web/index.php/auth/login || true)
+            if [ "$code" = "200" ]; then echo "OrangeHRM is up"; exit 0; fi
+            sleep 2
+          done
+          echo "OrangeHRM did not come up"; docker compose -f docker/docker-compose.yml logs orangehrm; exit 1
+
+      - name: Run tests
+        env:
+          TAGS: ${{ github.event.inputs.tags }}
+        run: |
+          args=(-B test -Denv=local -Dheadless=true "-Dbrowser=${{ matrix.browser }}")
+          if [ -n "$TAGS" ]; then args+=("-Dcucumber.filter.tags=$TAGS"); fi
+          mvn "${args[@]}"
+
+      - name: Upload Cucumber report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cucumber-report-${{ matrix.browser }}
+          path: target/cucumber-reports/
+          if-no-files-found: ignore
+
+      - name: Upload Surefire results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-${{ matrix.browser }}
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+      - name: OrangeHRM logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.yml logs --tail=200

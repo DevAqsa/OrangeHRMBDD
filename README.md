@@ -1,5 +1,7 @@
 # OrangeHRM BDD Framework
 
+[![BDD tests](https://github.com/DevAqsa/OrangeHRMBDD/actions/workflows/tests.yml/badge.svg)](https://github.com/DevAqsa/OrangeHRMBDD/actions/workflows/tests.yml)
+
 Behaviour-driven UI tests as readable Gherkin over a Cucumber + Selenium framework.
 
 Scenarios are written in plain-language Gherkin. Each step maps to a step definition, and the step definitions drive the [OrangeHRM open-source demo](https://opensource-demo.orangehrmlive.com) through page objects.
@@ -77,6 +79,18 @@ mvn test "-Denv=local" "-Dheadless=true"
 ```
 
 The admin password in `docker/install-config.yaml` must match the one in `src/test/resources/config-local.properties`. Both are test-only values for this local instance. To stop the containers, run `docker compose -f docker/docker-compose.yml down`. To also wipe the database and start fresh, add `-v` to that command.
+
+## Continuous integration
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs the whole suite headless in both Chrome and Firefox. It runs on every push to `main` and on every pull request. Each run follows these steps:
+
+1. Start OrangeHRM and MariaDB with `docker/docker-compose.yml`.
+2. Install OrangeHRM with the command-line installer.
+3. Run `mvn test -Denv=local` against it.
+
+Because it uses its own OrangeHRM instance, CI doesn't depend on the public demo being up. Each browser's Cucumber and Surefire reports are uploaded as run artifacts.
+
+You can also start a run by hand from the **Actions** tab, using **Run workflow**. That form takes an optional tag expression, such as `@smoke`.
 
 ## Reports
 
