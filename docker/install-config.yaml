@@ -1,0 +1,28 @@
+# Non-interactive install settings for the local test instance (test-only values).
+database:
+  hostName: db
+  hostPort: 3306
+  databaseName: orangehrm
+  privilegedDatabaseUser: root
+  privilegedDatabasePassword: ohrm-local-root
+  useSameDbUserForOrangeHRM: y
+  orangehrmDatabaseUser: ~
+  orangehrmDatabasePassword: ~
+  isExistingDatabase: n
+  enableDataEncryption: n
+
+organization:
+  name: BDD Test Org
+  country: US
+
+admin:
+  adminUserName: Admin
+  adminPassword: "BddfeI4flModz!7a"
+  adminEmployeeFirstName: Test
+  adminEmployeeLastName: Admin
+  workEmail: admin@example.test
+  contactNumber: ~
+  registrationConsent: false
+
+license:
+  agree: y

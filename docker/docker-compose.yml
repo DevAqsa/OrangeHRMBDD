@@ -1,0 +1,33 @@
+# Local OrangeHRM instance for running the BDD suite without the public demo.
+# Usage (from the project root):
+#   docker compose -f docker/docker-compose.yml up -d
+#   docker compose -f docker/docker-compose.yml exec orangehrm php installer/cli_install.php   (first time only, see README)
+name: orangehrm-bdd
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ohrm-local-root
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  orangehrm:
+    image: orangehrm/orangehrm:5.7
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      - ./install-config.yaml:/var/www/html/installer/cli_install_config.yaml:ro
+      - app-config:/var/www/html/lib/confs
+
+volumes:
+  db-data:
+  app-config:
